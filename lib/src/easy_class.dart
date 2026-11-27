@@ -5,6 +5,8 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:encrypt/encrypt.dart';
+import 'package:http_parser/http_parser.dart';
+import 'package:mime/mime.dart';
 import 'package:uuid/uuid.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
@@ -599,6 +601,331 @@ class EasySecurity {
     for (int i = 0; i < from.length; i++) {
       to[toOffset + i] = from[i];
     }
+  }
+}
+
+///媒体扩展
+enum EasyMediaExtension {
+  png('png'),
+  jpeg('jpeg'),
+  jpg('jpg'),
+  gif('gif'),
+  webp('webp'),
+  bmp('bmp'),
+  ico('ico'),
+  tiff('tiff'),
+  heic('heic'),
+  heif('heif'),
+  avif('avif'),
+  svg('svg'),
+  mp3('mp3'),
+  wav('wav'),
+  ogg('ogg'),
+  flac('flac'),
+  aac('aac'),
+  m4a('m4a'),
+  aiff('aiff'),
+  weba('weba'),
+  mp4('mp4'),
+  mov('mov'),
+  avi('avi'),
+  flv('flv'),
+  mkv('mkv'),
+  webm('webm'),
+  threeGp('3gp'),
+  m4v('m4v'),
+  pdf('pdf'),
+  doc('doc'),
+  xls('xls'),
+  ppt('ppt'),
+  docx('docx'),
+  xlsx('xlsx'),
+  pptx('pptx'),
+  zip('zip'),
+  rtf('rtf'),
+  xml('xml'),
+  html('html'),
+  csv('csv'),
+  txt('txt'),
+  json('json'),
+  bin('bin');
+
+  const EasyMediaExtension(this.extensionName);
+
+  ///扩展名称(不含点号，全小写)
+  final String extensionName;
+}
+
+///媒体类型
+class EasyMediaType {
+  final MediaType mediaType;
+
+  EasyMediaType(this.mediaType);
+
+  ///根据文件内容字节数组创建
+  ///
+  ///按文件头魔数判断类型，支持常用图片、音频、视频、html、pdf、office文档等，
+  ///无法识别时回退`application/octet-stream`；识别只需读取文件头（8KB以内），开销极小
+  factory EasyMediaType.fromBytes(Uint8List bytes) {
+    try {
+      return EasyMediaType(MediaType.parse(_lookupFromBytes(bytes)));
+    } catch (error) {
+      return EasyMediaType(MediaType.parse('application/octet-stream'));
+    }
+  }
+
+  ///根据xxx/yyy字符串创建
+  ///
+  ///null、空串或非法字符串(如'abc')均不抛异常，回退二进制流类型
+  factory EasyMediaType.fromMimeType(String? mimeType) {
+    try {
+      return EasyMediaType(MediaType.parse(mimeType == null || mimeType.isEmpty ? 'application/octet-stream' : mimeType));
+    } catch (error) {
+      return EasyMediaType(MediaType.parse('application/octet-stream'));
+    }
+  }
+
+  ///获取媒体扩展，无法识别时返回[EasyMediaExtension.bin]；
+  ///
+  ///扩展名全小写，字符串通过[EasyMediaExtension.extensionName]获取
+  EasyMediaExtension get mediaExtension {
+    switch (mediaType.mimeType) {
+      case 'image/png':
+        return EasyMediaExtension.png;
+      case 'image/jpeg':
+        return EasyMediaExtension.jpeg;
+      case 'image/jpg':
+        return EasyMediaExtension.jpg;
+      case 'image/gif':
+        return EasyMediaExtension.gif;
+      case 'image/webp':
+        return EasyMediaExtension.webp;
+      case 'image/bmp':
+        return EasyMediaExtension.bmp;
+      case 'image/x-icon':
+        return EasyMediaExtension.ico;
+      case 'image/tiff':
+        return EasyMediaExtension.tiff;
+      case 'image/heic':
+        return EasyMediaExtension.heic;
+      case 'image/heif':
+        return EasyMediaExtension.heif;
+      case 'image/avif':
+        return EasyMediaExtension.avif;
+      case 'image/svg+xml':
+        return EasyMediaExtension.svg;
+      case 'audio/mpeg':
+        return EasyMediaExtension.mp3;
+      case 'audio/x-wav':
+        return EasyMediaExtension.wav;
+      case 'audio/wav': //标准别名
+        return EasyMediaExtension.wav;
+      case 'audio/ogg':
+        return EasyMediaExtension.ogg;
+      case 'audio/x-flac':
+        return EasyMediaExtension.flac;
+      case 'audio/aac':
+        return EasyMediaExtension.aac;
+      case 'audio/mp4':
+        return EasyMediaExtension.m4a;
+      case 'audio/x-aiff':
+        return EasyMediaExtension.aiff;
+      case 'audio/weba':
+        return EasyMediaExtension.weba;
+      case 'video/mp4':
+        return EasyMediaExtension.mp4;
+      case 'video/quicktime':
+        return EasyMediaExtension.mov;
+      case 'video/x-msvideo':
+        return EasyMediaExtension.avi;
+      case 'video/x-flv':
+        return EasyMediaExtension.flv;
+      case 'video/x-matroska':
+        return EasyMediaExtension.mkv;
+      case 'video/webm':
+        return EasyMediaExtension.webm;
+      case 'video/3gpp':
+        return EasyMediaExtension.threeGp;
+      case 'video/x-m4v':
+        return EasyMediaExtension.m4v;
+      case 'application/pdf':
+        return EasyMediaExtension.pdf;
+      case 'application/msword':
+        return EasyMediaExtension.doc;
+      case 'application/vnd.ms-excel':
+        return EasyMediaExtension.xls;
+      case 'application/vnd.ms-powerpoint':
+        return EasyMediaExtension.ppt;
+      case 'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
+        return EasyMediaExtension.docx;
+      case 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':
+        return EasyMediaExtension.xlsx;
+      case 'application/vnd.openxmlformats-officedocument.presentationml.presentation':
+        return EasyMediaExtension.pptx;
+      case 'application/zip':
+        return EasyMediaExtension.zip;
+      case 'application/rtf':
+        return EasyMediaExtension.rtf;
+      case 'application/xml':
+        return EasyMediaExtension.xml;
+      case 'text/xml': //标准别名
+        return EasyMediaExtension.xml;
+      case 'text/html':
+        return EasyMediaExtension.html;
+      case 'text/csv':
+        return EasyMediaExtension.csv;
+      case 'text/plain':
+        return EasyMediaExtension.txt;
+      case 'application/json':
+        return EasyMediaExtension.json;
+      case 'application/octet-stream':
+        return EasyMediaExtension.bin;
+      default:
+        return EasyMediaExtension.bin;
+    }
+  }
+
+  ///zip本地文件头标记
+  static const _pkZip = [0x50, 0x4B, 0x03, 0x04];
+
+  ///OLE复合文档头标记(doc/xls/ppt)
+  static const _ole = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
+
+  ///RIFF容器头标记
+  static const _riff = [0x52, 0x49, 0x46, 0x46];
+
+  ///从字节内容推断mimeType
+  static String _lookupFromBytes(Uint8List bytes) {
+    const unknown = 'application/octet-stream';
+    if (bytes.isEmpty) return unknown;
+    //1、mime包魔数识别（只读取文件头，性能开销极小）
+    final mimeType = lookupMimeType('', headerBytes: bytes);
+    if (mimeType != null && mimeType != 'audio/weba') return mimeType;
+    //2、matroska容器(1A45DFA3)与weba魔数相同，按DocType修正mkv/webm误判
+    if (mimeType == 'audio/weba') {
+      final docType = _ascii(bytes, 0, 44).replaceAll('\x00', '');
+      if (docType.contains('webm')) return 'video/webm';
+      if (docType.contains('matroska')) return 'video/x-matroska';
+      return mimeType!;
+    }
+    //3、补充mime包未覆盖的魔数(bmp/ico/flv/ogg/avi/mov/m4a/avif/mp3裸流等)
+    final extra = _matchExtraMagic(bytes);
+    if (extra != null) return extra;
+    //4、zip容器：按条目名区分docx/xlsx/pptx与普通zip
+    if (_matchAt(bytes, 0, _pkZip)) return _fromZip(bytes);
+    //5、OLE复合文档：按内部流名区分doc/xls/ppt，无法区分时直接按二进制处理
+    if (_matchAt(bytes, 0, _ole)) return _fromOle(bytes) ?? unknown;
+    //6、文本类内容：svg/html/rtf/xml/csv/纯文本
+    return _fromText(bytes) ?? unknown;
+  }
+
+  ///补充魔数匹配
+  static String? _matchExtraMagic(Uint8List bytes) {
+    //RIFF容器：WAVE/WEBP已由mime包处理，这里补充AVI
+    if (_matchAt(bytes, 0, _riff)) {
+      if (_matchAt(bytes, 8, [0x41, 0x56, 0x49, 0x20])) return 'video/x-msvideo'; //RIFF....AVI
+      return null;
+    }
+    //ISO-BMFF容器：按ftyp品牌识别(mime包未覆盖的品牌)；优先级高于ico，避免与首box长度256的mp4冲突
+    if (_matchAt(bytes, 4, [0x66, 0x74, 0x79, 0x70])) {
+      switch (_ascii(bytes, 8, 12)) {
+        case 'qt  ':
+          return 'video/quicktime'; //mov
+        case 'M4A ':
+          return 'audio/mp4'; //m4a
+        case 'avif':
+        case 'avis':
+          return 'image/avif';
+        case 'm4v ':
+          return 'video/x-m4v';
+        case 'hevc':
+        case 'heim':
+        case 'hevs':
+          return 'image/heic';
+      }
+      return null;
+    }
+    if (_matchAt(bytes, 0, [0x4F, 0x67, 0x67, 0x53])) return 'audio/ogg'; //OggS(mime包的ogg魔数有误，此处补充)
+    if (_matchAt(bytes, 0, [0x46, 0x4C, 0x56, 0x01])) return 'video/x-flv'; //FLV+版本号(要求第4字节为0x01，避免误判纯文本)
+    if (_matchAt(bytes, 0, [0xFF, 0xF2]) || _matchAt(bytes, 0, [0xFF, 0xF3])) return 'audio/mpeg'; //mpeg-2/2.5层3裸流
+    //bmp：'BM'过于宽松，需校验偏移14处的DIB头长度(常见12/40/52/56/64/108/124)，避免误判以BM开头的纯文本
+    if (_matchAt(bytes, 0, [0x42, 0x4D])) {
+      const dibSizes = [12, 40, 52, 56, 64, 108, 124];
+      if (dibSizes.contains(_readUint32LE(bytes, 14))) return 'image/bmp';
+      return null;
+    }
+    //ico：放最后，避免与首box长度恰好为256字节的mp4冲突
+    if (_matchAt(bytes, 0, [0x00, 0x00, 0x01, 0x00])) return 'image/x-icon';
+    return null;
+  }
+
+  ///zip容器内容识别
+  static String _fromZip(Uint8List bytes) {
+    //zip条目名以明文存储在本地文件头中，扫描前4KB即可覆盖文件头部条目
+    final head = _ascii(bytes, 0, 4096);
+    if (head.contains('[Content_Types].xml')) {
+      if (head.contains('word/')) return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      //ppt先于xl检查：带内嵌Excel图表的pptx同时含有ppt/与xl/条目
+      if (head.contains('ppt/')) return 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+      if (head.contains('xl/')) return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    }
+    return 'application/zip';
+  }
+
+  ///OLE复合文档内容识别
+  static String? _fromOle(Uint8List bytes) {
+    //目录项名称以UTF-16LE明文存储，扫描前8KB并剔除UTF-16的零字节后匹配流名
+    final head = _ascii(bytes, 0, 8192).replaceAll('\x00', '').toLowerCase();
+    if (head.contains('worddocument')) return 'application/msword';
+    if (head.contains('powerpoint')) return 'application/vnd.ms-powerpoint';
+    if (head.contains('workbook') || head.contains('book')) return 'application/vnd.ms-excel'; //Workbook/Book
+    return null;
+  }
+
+  ///文本类内容识别
+  static String? _fromText(Uint8List bytes) {
+    final end = bytes.length < 4096 ? bytes.length : 4096;
+    final sample = bytes.sublist(0, end);
+    //包含NUL字节视为二进制内容；UTF-8/GBK文本首字节不可能是0xFF(常见于jpg/mp3等截断头)
+    if (sample.contains(0) || sample[0] == 0xFF) return null;
+    var text = String.fromCharCodes(sample);
+    if (end >= 3 && sample[0] == 0xEF && sample[1] == 0xBB && sample[2] == 0xBF) text = text.substring(3); //剔除UTF-8 BOM
+    text = text.trim().toLowerCase();
+    //svg：直接以<svg开头，或<?xml声明中包含<svg
+    if (text.startsWith('<svg') || (text.startsWith('<?xml') && text.contains('<svg'))) return 'image/svg+xml';
+    if (text.startsWith('<!doctype html') || text.startsWith('<html')) return 'text/html';
+    if (text.startsWith(r'{\rtf')) return 'application/rtf';
+    if (text.startsWith('<?xml')) {
+      if (text.contains('<html')) return 'text/html'; //xhtml
+      return 'application/xml';
+    }
+    //csv启发式：首行至少2个逗号且第二行含逗号
+    final lines = text.split('\n');
+    if (lines.length >= 2 && ','.allMatches(lines[0]).length >= 2 && lines[1].contains(',')) return 'text/csv';
+    return 'text/plain';
+  }
+
+  ///小端序读取uint32（越界返回0）
+  static int _readUint32LE(Uint8List bytes, int offset) {
+    if (offset + 4 > bytes.length) return 0;
+    return bytes[offset] | (bytes[offset + 1] << 8) | (bytes[offset + 2] << 16) | (bytes[offset + 3] << 24);
+  }
+
+  ///读取字节区间为latin-1字符串（越界自动截断）
+  static String _ascii(Uint8List bytes, int start, int end) {
+    if (start < 0) start = 0;
+    if (end > bytes.length) end = bytes.length;
+    if (start >= end) return '';
+    return String.fromCharCodes(bytes.sublist(start, end));
+  }
+
+  ///检查[offset]处的字节是否与[pattern]一致
+  static bool _matchAt(Uint8List bytes, int offset, List<int> pattern) {
+    if (offset + pattern.length > bytes.length) return false;
+    for (var i = 0; i < pattern.length; i++) {
+      if (bytes[offset + i] != pattern[i]) return false;
+    }
+    return true;
   }
 }
 

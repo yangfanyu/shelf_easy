@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
-import 'package:http_parser/http_parser.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'easy_class.dart';
@@ -150,7 +150,7 @@ class EasyClient extends EasyLogger {
   }
 
   ///发起AES加密通讯的http请求
-  Future<EasyPacket> httpRequest(String route, {Map<String, dynamic>? data, List<List<int>>? fileBytes, MediaType? mediaType, Map<String, String>? headers, Future<List<int>?> Function(dynamic body)? decrypt}) async {
+  Future<EasyPacket> httpRequest(String route, {Map<String, dynamic>? data, List<Uint8List>? fileBytes, Map<String, String>? headers, Future<Uint8List?> Function(dynamic body)? decrypt}) async {
     final requestId = _reqIdInc++;
     final requestPacket = EasyPacket.request(route: route, id: requestId, desc: DateTime.now().millisecondsSinceEpoch.toString(), data: data);
     final requestData = threadEnable
@@ -169,13 +169,13 @@ class EasyClient extends EasyLogger {
     try {
       int fieldId = 0;
       final url = Uri.parse('${_config.httpUrl}$route');
-      final response = fileBytes == null || mediaType == null
+      final response = fileBytes == null
           ? await http.post(url, body: requestData, headers: {...headers ?? const {}, 'content-type': _config.binary ? 'application/octet-stream' : 'text/plain', 'easy-security-identity': _uid ?? ''})
           : await http.Response.fromStream(
               await (http.MultipartRequest('POST', url)
                     ..headers.addAll({...headers ?? const {}, 'easy-security-identity': _uid ?? ''})
                     ..files.add(_config.binary ? http.MultipartFile.fromBytes('data', requestData) : http.MultipartFile.fromString('data', requestData))
-                    ..files.addAll(fileBytes.map((bytes) => http.MultipartFile.fromBytes('file_${fieldId++}', bytes, contentType: mediaType))))
+                    ..files.addAll(fileBytes.map((bytes) => http.MultipartFile.fromBytes('file_${fieldId++}', bytes, contentType: EasyMediaType.fromBytes(bytes).mediaType))))
                   .send(),
             );
       logTrace(['httpResponse <=', response.headers]);

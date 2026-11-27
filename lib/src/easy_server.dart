@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:http_parser/http_parser.dart';
 import 'package:mime/mime.dart';
 import 'package:shelf/shelf.dart';
 import 'package:shelf/shelf_io.dart';
@@ -136,7 +135,7 @@ class EasyServer extends EasyLogger {
   }
 
   ///挂载http服务的自定义的静态文件路由，调用过此方法后过启动为web服务器
-  void mount(String route, String path, {bool serveFilesOutsidePath = false, String? defaultDocument, bool listDirectories = false, bool useHeaderBytesForContentType = false, MimeTypeResolver? contentTypeResolver}) {
+  void mount(String route, String path, {bool serveFilesOutsidePath = false, String? defaultDocument, bool listDirectories = false, bool useHeaderBytesForContentType = false, MimeTypeResolver? contentTypeResolver, FutureOr<String?> Function(File, FileStat)? generateETag, Duration? maxAge}) {
     _router ??= Router();
     _router?.mount(
       route,
@@ -147,6 +146,8 @@ class EasyServer extends EasyLogger {
         listDirectories: listDirectories,
         useHeaderBytesForContentType: useHeaderBytesForContentType,
         contentTypeResolver: contentTypeResolver,
+        generateETag: generateETag,
+        maxAge: maxAge,
       ),
     );
   }
@@ -192,14 +193,14 @@ class EasyServer extends EasyLogger {
   }
 
   ///设置http服务的AES加密通讯的文件上传路由，调用过此方法后过启动为web服务器
-  void httpUpload(String route, HttpUploadHandler handler, {required String Function() destinationFolder, int maxBytesSize = 10 * 1024 * 1024, String defaultMediatype = 'application/octet-stream', HttpTokenConverter? tokenConverter, Map<String, Object>? responseHeaders}) {
+  void httpUpload(String route, HttpUploadHandler handler, {required String Function() destinationFolder, int maxBytesSize = 10 * 1024 * 1024, HttpTokenConverter? tokenConverter, Map<String, Object>? responseHeaders}) {
     _router ??= Router();
     _router?.post(route, (Request request) async {
       logTrace(['_onHttpUpload <=', request.headers]);
       //读取表单数据
       var requestBytesSize = 0;
       final requestBytesList = <Uint8List>[];
-      final requestMediaTypes = <MediaType>[];
+      final requestMediaTypes = <EasyMediaType>[];
       if (request.multipart() case var multipart?) {
         await for (final part in multipart.parts) {
           final chunks = <List<int>>[];
@@ -212,7 +213,7 @@ class EasyServer extends EasyLogger {
             chunks.add(chunk);
           }
           requestBytesList.add(Uint8List.fromList([for (final c in chunks) ...c]));
-          requestMediaTypes.add(MediaType.parse(part.headers['content-type'] ?? defaultMediatype));
+          requestMediaTypes.add(EasyMediaType.fromMimeType(part.headers['content-type']));
         }
         logTrace(['_onHttpUpload <=', requestBytesList.first]);
       } else {
@@ -225,7 +226,7 @@ class EasyServer extends EasyLogger {
       final requestPacket = EasySecurity.decrypt(requestBytesList.first, requestToken ?? _config.pwd);
       final requestFiles = <File>[];
       for (var i = 1; i < requestBytesList.length; i++) {
-        final file = File('${destinationFolder()}/${EasySecurity.uuid.v4()}.${requestMediaTypes[i].subtype}');
+        final file = File('${destinationFolder()}/${EasySecurity.uuid.v4()}.${requestMediaTypes[i].mediaExtension.extensionName}');
         requestFiles.add(file);
       }
       if (requestPacket == null) {

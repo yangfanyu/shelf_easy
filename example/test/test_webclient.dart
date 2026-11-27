@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:shelf_easy/shelf_deps.dart';
 import 'package:shelf_easy/shelf_easy.dart';
 
 import '../model/all.dart';
@@ -36,7 +35,6 @@ void main() async {
       File('${Directory.current.path}/flutter_logo.png').readAsBytesSync(),
       File('${Directory.current.path}/flutter_logo.png').readAsBytesSync(),
     ],
-    mediaType: MediaType.parse('image/png'),
   );
   client.logWarn(['resp5 =>', resp5.data]);
 }
