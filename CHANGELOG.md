@@ -1,3 +1,7 @@
+## 5.4.0
+
+- Add the EasyMediaType type and adjust the related calls.
+  
 ## 5.3.6
 
 - Add custom lines to the data model generator EasyCoder.
